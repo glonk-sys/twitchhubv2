@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TWITCH HUB • Admin</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <style>
+    .panel{ background:var(--panel); border:1px solid rgba(255,255,255,.08); border-radius:var(--radius); padding:18px; box-shadow:var(--shadow); margin-bottom:18px }
+    .row{ display:grid; grid-template-columns: 180px 1fr; gap:12px; margin-bottom:12px }
+    input, select{ width:100%; padding:10px 12px; border-radius:12px; border:1px solid rgba(255,255,255,.12); background:#0b0b18; color:#fff }
+    .pill,button{ padding:10px 14px; border-radius:12px; border:1px solid rgba(255,255,255,.14); background: linear-gradient(180deg, rgba(155,92,255,.9), rgba(0,224,255,.9)); color:#111; font-weight:800; cursor:pointer; text-decoration:none; display:inline-block }
+    .ghost{ background:#0b0b18; color:#fff }
+    .muted{ color:var(--muted); font-size:12px }
+    .stack{ display:flex; gap:8px; flex-wrap:wrap }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="hero glass">
+      <h1>Admin & Settings</h1>
+      <p class="subtitle">Login with Twitch, auto-configure channel, then tweak overlay options.</p>
+      <div id="authArea" class="stack" style="justify-content:center;"></div>
+    </header>
+
+    <section class="panel">
+      <h2 style="margin:0 0 10px">Global Settings</h2>
+      <h3>Chatbox</h3>
+      <div class="row"><label>Channel</label><input id="cb_channel" placeholder="(auto after login)"/></div>
+      <div class="row"><label>Max messages</label><input id="cb_max" type="number" min="1" max="50" value="12"/></div>
+      <div class="row"><label>Font size (px)</label><input id="cb_fontSize" type="number" min="10" max="48" value="18"/></div>
+      <div class="row"><label>Fade (sec)</label><input id="cb_fade" type="number" step="0.1" min="0.1" max="5" value="0.8"/></div>
+      <div class="row"><label>Lifetime (sec)</label><input id="cb_life" type="number" min="1" max="120" value="25"/></div>
+      <div class="row"><label>Theme</label>
+        <select id="cb_theme"><option value="dark">dark</option><option value="light">light</option></select>
+      </div>
+      <div class="row"><label>Hide badges</label>
+        <select id="cb_hideBadges"><option value="false">No</option><option value="true">Yes</option></select>
+      </div>
+
+      <h3 style="margin-top:16px">Alerts</h3>
+      <div class="row"><label>Duration (ms)</label><input id="al_durationMs" type="number" min="1000" max="20000" value="4500"/></div>
+      <p class="muted">Changes auto-save and broadcast live.</p>
+    </section>
+
+    <section class="panel">
+      <h2 style="margin:0 0 10px">Your Overlay Links</h2>
+      <div class="stack">
+        <a class="pill" href="./chatbox.html" target="_blank">Open Chatbox</a>
+        <a class="pill" href="./alerts.html" target="_blank">Open Alerts</a>
+      </div>
+      <p class="muted">Use those URLs directly in OBS → Browser Source.</p>
+    </section>
+
+    <section class="panel">
+      <h2 style="margin:0 0 10px">Send Test Alerts</h2>
+      <div class="row"><label>Type</label>
+        <select id="type"><option value="follow">Follow</option><option value="sub">Sub</option><option value="tip">Tip</option><option value="raid">Raid</option></select>
+      </div>
+      <div class="row"><label>User</label><input id="user" placeholder="User name" value="TestUser"/></div>
+      <div class="row"><label>Amount (Tip)</label><input id="amount" placeholder="$5.00"/></div>
+      <div class="row"><label>Months (Sub)</label><input id="months" placeholder="3"/></div>
+      <div class="row"><label>Raiders (Raid)</label><input id="raiders" placeholder="25"/></div>
+      <div class="row"><label>Duration (ms)</label><input id="durationMs" placeholder="4500" value="4500"/></div>
+      <div class="row"><label></label><button id="send">Send Alert</button></div>
+      <p class="muted">Open <code>alerts.html</code> to see test alerts.</p>
+    </section>
+
+    <footer class="footer">TWITCH HUB © 2025</footer>
+  </div>
+
+  <script src="./app.js"></script>
+  <script>
+    // Auth UI
+    const authArea = document.getElementById("authArea");
+    function renderAuth(auth){
+      authArea.innerHTML = "";
+      if(auth?.user){
+        const name = auth.user.display_name || auth.user.login;
+        const avatar = auth.user.profile_image_url ? `<img src="${auth.user.profile_image_url}" alt="" style="width:28px;height:28px;border-radius:50%;vertical-align:middle;margin-right:8px">` : "";
+        authArea.insertAdjacentHTML("beforeend",
+          `<span class="pill ghost">${avatar} Connected as <strong>@${name}</strong></span>
+           <button class="ghost" onclick="TwitchAuth.logout()">Logout</button>`);
+      } else {
+        authArea.insertAdjacentHTML("beforeend",
+          `<button onclick="TwitchAuth.ensureLogin()">Login with Twitch</button>
+           <span class="muted">We’ll auto-fill your channel after login.</span>`);
+      }
+    }
+
+    // Settings form
+    const els = {
+      cb_channel: cb_channel, cb_max: cb_max, cb_fontSize: cb_fontSize, cb_fade: cb_fade, cb_life: cb_life,
+      cb_theme: cb_theme, cb_hideBadges: cb_hideBadges, al_durationMs: al_durationMs
+    };
+    function fill(){
+      const s = TWHSettings.load();
+      els.cb_channel.value = s.chatbox.channel || "";
+      els.cb_max.value = s.chatbox.max; els.cb_fontSize.value = s.chatbox.fontSize;
+      els.cb_fade.value = s.chatbox.fade; els.cb_life.value = s.chatbox.life;
+      els.cb_theme.value = s.chatbox.theme; els.cb_hideBadges.value = String(s.chatbox.hideBadges);
+      els.al_durationMs.value = s.alerts.durationMs;
+    }
+    function saveNow(){
+      TWHSettings.save({
+        chatbox:{
+          channel: els.cb_channel.value.trim(),
+          max: Number(els.cb_max.value)||12,
+          fontSize: Number(els.cb_fontSize.value)||18,
+          fade: Number(els.cb_fade.value)||0.8,
+          life: Number(els.cb_life.value)||25,
+          theme: els.cb_theme.value,
+          hideBadges: els.cb_hideBadges.value==="true",
+        },
+        alerts:{ durationMs: Number(els.al_durationMs.value)||4500 }
+      });
+      TWHSettings.broadcast();
+    }
+    Object.values(els).forEach(el => ["input","change","blur"].forEach(ev => el.addEventListener(ev, saveNow)));
+
+    // Test alerts broadcaster
+    const bc = new BroadcastChannel("twitch_hub_alerts");
+    document.getElementById("send").addEventListener("click", ()=>{
+      bc.postMessage({
+        type: document.getElementById("type").value,
+        user: document.getElementById("user").value || "User",
+        amount: document.getElementById("amount").value || null,
+        months: document.getElementById("months").value || null,
+        raiders: document.getElementById("raiders").value || null,
+        durationMs: Number(document.getElementById("durationMs").value) || 4500,
+      });
+    });
+
+    // Boot
+    fill();
+    (async ()=>{
+      const auth = await TwitchAuth.ensureLogin().catch(()=>null);
+      renderAuth(auth);
+      fill(); // re-fill after auto-apply
+    })();
+  </script>
+</body>
+</html>

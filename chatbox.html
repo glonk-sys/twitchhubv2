@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TWITCH HUB • Chatbox</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <style>
+    :root{ --msg-bg: rgba(14,14,25,.75); --ink:#f6f6ff; --radius:16px; --gap:10px; --fade-sec:.8s; --msg-life-sec:25; --font-size:18px }
+    html,body{ height:100%; margin:0; background:transparent; font-family:Inter,system-ui,sans-serif }
+    #chat-wrap{ position:fixed; inset:0; display:flex; flex-direction:column-reverse; gap:var(--gap); padding:12px; overflow:hidden }
+    .msg{ display:flex; gap:10px; background:var(--msg-bg); color:var(--ink); font-size:var(--font-size); border-radius:var(--radius); padding:8px 12px; border:1px solid rgba(255,255,255,.08); box-shadow:0 4px 16px rgba(0,0,0,.25); animation:pop .25s ease both }
+    @keyframes pop{ from{ transform:translateY(5px); opacity:0 } to{ transform:none; opacity:1 } }
+    .msg.fade{ animation: fadeout var(--fade-sec) ease forwards }
+    @keyframes fadeout{ to{ opacity:0; transform: translateY(5px) } }
+    .u{ font-weight:700; margin-right:8px; color:#9b5cff }
+    .t{ white-space: pre-wrap; word-break: break-word }
+    .badges{ display:inline-flex; gap:4px; margin-right:6px }
+    .badges img{ height:16px; vertical-align:text-bottom }
+  </style>
+  <script src="https://unpkg.com/tmi.js@1.8.5/dist/tmi.min.js"></script>
+</head>
+<body>
+  <div id="chat-wrap"></div>
+  <script src="./app.js"></script>
+  <script>
+    // expose auth for optional identity
+    window.__TWITCH_AUTH__ = (function(){ try{return JSON.parse(localStorage.getItem("twitch_auth_v1")||"{}");}catch{return{}} })();
+
+    (function(){
+      const s = TWHSettings.load();
+      const url = new URL(location.href);
+      function pick(key,fallback){
+        if(url.searchParams.has(key)) return url.searchParams.get(key);
+        const cb = s.chatbox || {};
+        const map = { channel: cb.channel, max: cb.max, fontSize: cb.fontSize, fade: cb.fade, life: cb.life, theme: cb.theme, hideBadges: cb.hideBadges ? "1":"0" };
+        return (map[key] ?? fallback);
+      }
+      const channel = String(pick("channel","")).trim();
+      if(!channel){ document.body.innerHTML = '<div style="position:fixed;inset:0;display:grid;place-items:center;color:#fff;background:#111;font:16px Inter">⚠️ No channel. Login on the Admin page first.</div>'; return; }
+
+      const max = Number(pick("max",12))||12;
+      const fontSize = Number(pick("fontSize",18))||18;
+      const fade = Number(pick("fade",0.8))||0.8;
+      const life = Number(pick("life",25))||25;
+      const hideBadges = pick("hideBadges","0")==="1";
+      const theme = String(pick("theme","dark"));
+
+      const root = document.documentElement;
+      root.style.setProperty("--font-size", fontSize+"px");
+      root.style.setProperty("--fade-sec", fade+"s");
+      root.style.setProperty("--msg-life-sec", life+"s");
+      if(theme==="light"){ root.style.setProperty("--msg-bg","rgba(255,255,255,.85)"); root.style.setProperty("--ink","#0b0b12"); }
+
+      const wrap = document.getElementById("chat-wrap");
+      const auth = window.__TWITCH_AUTH__ || {};
+      const identity = (auth?.login && auth?.access_token) ? { username: auth.login, password: `oauth:${auth.access_token}` } : undefined;
+
+      const client = new tmi.Client({ identity, connection:{secure:true,reconnect:true}, channels:[channel] });
+      client.connect().catch(console.error);
+
+      function badgeImg(url){ const img=new Image(); img.src=url; img.alt=""; return img; }
+
+      client.on("message", (ch, tags, message, self)=>{
+        if(self) return;
+        const msg = document.createElement("div"); msg.className="msg";
+        const header = document.createElement("div");
+
+        if(!hideBadges){
+          const b=document.createElement("span"); b.className="badges";
+          const badges=tags.badges||{};
+          if(badges.broadcaster) b.appendChild(badgeImg("https://static-cdn.jtvnw.net/badges/v1/3c0e3a5d-330a-4b06-9d47-ffdcf20d8e1f/1"));
+          if(badges.moderator) b.appendChild(badgeImg("https://static-cdn.jtvnw.net/badges/v1/3267646f-33f0-4b17-b3df-f923a41db1d0/1"));
+          if(badges.vip)        b.appendChild(badgeImg("https://static-cdn.jtvnw.net/badges/v1/b817aba4-af54-44a0-94f8-3ae41bfee24f/1"));
+          if(badges.subscriber) b.appendChild(badgeImg("https://static-cdn.jtvnw.net/badges/v1/5d9f3e16-7e9d-4a7a-b889-afa8d0a23b2b/1"));
+          header.appendChild(b);
+        }
+
+        const u=document.createElement("span"); u.className="u"; u.textContent=tags["display-name"]||tags.username||"user";
+        const t=document.createElement("span"); t.className="t"; t.innerHTML=String(message).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/(https?:\/\/\S+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>');
+
+        header.appendChild(u); header.appendChild(t);
+        msg.appendChild(header);
+        wrap.prepend(msg);
+
+        while(wrap.children.length > max) wrap.lastElementChild?.remove();
+        const fadeMs=Math.max(100,fade*1000);
+        setTimeout(()=>{ msg.classList.add("fade"); setTimeout(()=>msg.remove(), fadeMs); }, Math.max(1000, life*1000));
+      });
+
+      TWHSettings.onBroadcast(cfg=>{
+        const next = cfg?.chatbox||{};
+        if(typeof next.fontSize==="number") root.style.setProperty("--font-size", next.fontSize+"px");
+        if(typeof next.fade==="number") root.style.setProperty("--fade-sec", next.fade+"s");
+        if(typeof next.life==="number") root.style.setProperty("--msg-life-sec", next.life+"s");
+        if(typeof next.theme==="string"){
+          if(next.theme==="light"){ root.style.setProperty("--msg-bg","rgba(255,255,255,.85)"); root.style.setProperty("--ink","#0b0b12"); }
+          else { root.style.setProperty("--msg-bg","rgba(14,14,25,.75)"); root.style.setProperty("--ink","#f6f6ff"); }
+        }
+        if(next.channel && next.channel !== channel) location.reload();
+      });
+    })();
+  </script>
+</body>
+</html>

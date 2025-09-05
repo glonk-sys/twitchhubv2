@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TWITCH HUB • Alerts</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <style>
+    :root{ --ink:#fff; --stage-bg:transparent; --radius:22px }
+    html,body{ height:100%; margin:0; background:var(--stage-bg); font-family:Inter,system-ui,sans-serif }
+    #stage{ position:fixed; inset:0; display:grid; place-items:center; overflow:hidden }
+    .alert{ display:flex; gap:16px; padding:16px 22px; border-radius:var(--radius);
+      background:linear-gradient(180deg, rgba(155,92,255,.88), rgba(0,224,255,.88)); color:var(--ink);
+      border:1px solid rgba(255,255,255,.3); box-shadow:0 20px 60px rgba(0,0,0,.35);
+      transform: translateY(20px); opacity:0; animation: pop .6s cubic-bezier(.2,.9,.2,1) forwards }
+    @keyframes pop{ to{ transform:none; opacity:1 } }
+    .alert .title{ font-weight:800; font-size:22px; line-height:1 }
+    .alert .meta{ font-size:16px; opacity:.95 }
+    .alert .user,.alert .amount{ font-weight:800 }
+    .alert.dismiss{ animation: fade .4s ease forwards }
+    @keyframes fade{ to{ transform: translateY(-15px) scale(.98); opacity:0 } }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+  <script src="./app.js"></script>
+  <script>
+    (function(){
+      const url = new URL(location.href);
+      let settings = TWHSettings.load();
+      let defaultDuration = settings?.alerts?.durationMs ?? 4500;
+      const stage = document.getElementById("stage");
+      const bcAlerts = new BroadcastChannel("twitch_hub_alerts");
+
+      TWHSettings.onBroadcast(cfg=>{
+        settings = cfg || settings;
+        if(settings?.alerts?.durationMs) defaultDuration = settings.alerts.durationMs;
+      });
+
+      function showAlert(data){
+        const type = data.type || "follow";
+        const user = data.user || "MysteryUser";
+        const amount = data.amount;
+        const months = data.months;
+        const raid = data.raiders;
+
+        const el = document.createElement("div");
+        el.className = "alert";
+        let title="", meta="";
+        if(type==="follow"){ title="New Follower"; meta = `<span class="user">@${esc(user)}</span> just followed!`; }
+        if(type==="sub"){ title="New Subscriber"; meta = `<span class="user">@${esc(user)}</span> subscribed${months?` (${esc(months)} months)`:""}!`; }
+        if(type==="tip"){ title="New Tip"; meta = `<span class="user">@${esc(user)}</span> tipped <span class="amount">${esc(amount||"$5.00")}</span> — thank you!`; }
+        if(type==="raid"){ title="Incoming Raid"; meta = `<span class="user">@${esc(user)}</span> is raiding with <span class="amount">${esc(raid||"12")}</span> viewers!`; }
+
+        el.innerHTML = `<div class="title">${title}</div><div class="meta">${meta}</div>`;
+        stage.appendChild(el);
+
+        const visibleMs = clamp(+url.searchParams.get("durationMs") || defaultDuration, 1500, 20000);
+        setTimeout(()=>{ el.classList.add("dismiss"); setTimeout(()=>el.remove(), 400); }, visibleMs);
+      }
+
+      bcAlerts.onmessage = (e)=>{ if(e.data) showAlert(e.data); };
+      // demo: ?demo=1
+      if(url.searchParams.get("demo")==="1"){
+        const samples = [
+          {type:"follow", user:"PixelPanda"},
+          {type:"sub", user:"LaserLemon", months:3},
+          {type:"tip", user:"CoolCat", amount:"$10.00"},
+          {type:"raid", user:"StreamerBuddy", raiders:27},
+        ];
+        let i=0; setInterval(()=>showAlert(samples[(i++)%samples.length]), 3000);
+      }
+
+      function esc(s){ return String(s).replace(/[&<>"']/g, m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[m])); }
+      function clamp(n,a,b){ return Math.max(a, Math.min(b,n)); }
+    })();
+  </script>
+</body>
+</html>

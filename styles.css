@@ -1,0 +1,51 @@
+:root{
+  --bg: #0b0b12;
+  --panel: #141428;
+  --ink: #f2f2f9;
+  --muted: #9aa0b4;
+  --accent: #9b5cff;
+  --accent-2: #00e0ff;
+  --radius: 20px;
+  --shadow: 0 16px 42px rgba(0,0,0,.45);
+}
+*{ box-sizing:border-box; margin:0; padding:0 }
+html,body{ height:100% }
+body{
+  font-family: Inter, system-ui, sans-serif;
+  background:
+    radial-gradient(1200px 700px at 15% -10%, rgba(155,92,255,.17), transparent 60%),
+    radial-gradient(1000px 600px at 85% 0%, rgba(0,224,255,.12), transparent 60%),
+    var(--bg);
+  color: var(--ink);
+  display:flex; justify-content:center;
+}
+.container{ width:100%; max-width:1100px; padding:40px 20px }
+.hero{
+  text-align:center; padding:56px 24px; margin-bottom:32px;
+  border-radius:var(--radius);
+  background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+  border:1px solid rgba(255,255,255,.08); box-shadow:var(--shadow);
+}
+.hero h1{
+  font-size: clamp(34px, 6vw, 56px);
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  -webkit-background-clip:text; -webkit-text-fill-color: transparent;
+  margin-bottom:10px; font-weight:800;
+}
+.subtitle{ color:var(--muted); margin-bottom:18px; font-size:18px }
+.cta-row{ display:flex; gap:10px; justify-content:center; flex-wrap:wrap }
+.grid{ display:grid; grid-template-columns: repeat(auto-fit, minmax(260px,1fr)); gap:18px }
+.card{
+  background: var(--panel); border:1px solid rgba(255,255,255,.08);
+  border-radius: var(--radius); padding:20px; box-shadow: var(--shadow);
+}
+.card h2{ margin-bottom:8px; font-size:20px }
+.btn{
+  display:inline-flex; align-items:center; justify-content:center;
+  padding:12px 16px; border-radius:12px; border:1px solid rgba(255,255,255,.14);
+  background: linear-gradient(180deg, rgba(155,92,255,.9), rgba(0,224,255,.9));
+  color:#111; font-weight:800; text-decoration:none;
+}
+.btn.ghost{ background:#0b0b18; color:#fff }
+.footer{ text-align:center; color:var(--muted); margin-top:28px; font-size:14px }
+.glass{ backdrop-filter: blur(12px); }
